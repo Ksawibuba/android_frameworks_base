@@ -322,6 +322,7 @@ class DesktopDisplayModeController(
     private fun canDesktopFirstModeBeEnabledOnDefaultDisplay(
         displayToExclude: Int? = null
     ): Boolean {
+        return false
         if (FORCE_DESKTOP_FIRST_ON_DEFAULT_DISPLAY) {
             ProtoLog.w(
                 WM_SHELL_DESKTOP_MODE,
