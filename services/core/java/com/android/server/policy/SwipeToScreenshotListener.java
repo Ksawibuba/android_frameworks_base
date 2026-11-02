@@ -17,6 +17,8 @@
 package com.android.server.policy;
 
 import android.app.ActivityManager;
+import android.app.ActivityTaskManager;
+import android.content.pm.ApplicationInfo;
 import android.content.Context;
 import android.os.RemoteException;
 import android.os.SystemProperties;
@@ -39,7 +41,6 @@ public class SwipeToScreenshotListener implements PointerEventListener {
     private final float[] mInitMotionY;
     private final int[] mPointerIds;
     private int mThreeGestureState = THREE_GESTURE_STATE_NONE;
-    private final int mThreeGestureThreshold;
     private final int mThreshold;
     private final Callbacks mCallbacks;
     DisplayMetrics mDisplayMetrics;
@@ -51,7 +52,6 @@ public class SwipeToScreenshotListener implements PointerEventListener {
         mCallbacks = callbacks;
         mDisplayMetrics = mContext.getResources().getDisplayMetrics();
         mThreshold = (int) (50.0f * mDisplayMetrics.density);
-        mThreeGestureThreshold = mThreshold * 3;
     }
 
     @Override
@@ -65,10 +65,18 @@ public class SwipeToScreenshotListener implements PointerEventListener {
                 Settings.Global.DEVICE_PROVISIONED, 0) != 0;
             return;
         }
-        if (event.getAction() == 0) {
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            changeThreeGestureState(THREE_GESTURE_STATE_NONE);
+            return;
+        }
+        if (action == MotionEvent.ACTION_DOWN) {
             changeThreeGestureState(THREE_GESTURE_STATE_NONE);
         } else if (mThreeGestureState == THREE_GESTURE_STATE_NONE && event.getPointerCount() == 3) {
-            if (checkIsStartThreeGesture(event)) {
+            // Only query the foreground task for a potential three-finger gesture.
+            if (isForegroundGame()) {
+                changeThreeGestureState(THREE_GESTURE_STATE_NO_DETECT);
+            } else if (checkIsStartThreeGesture(event)) {
                 changeThreeGestureState(THREE_GESTURE_STATE_DETECTING);
                 for (int i = 0; i < 3; i++) {
                     mPointerIds[i] = event.getPointerId(i);
@@ -84,7 +92,7 @@ public class SwipeToScreenshotListener implements PointerEventListener {
                 return;
             }
             if (event.getActionMasked() == MotionEvent.ACTION_MOVE) {
-                float distance = 0.0f;
+                float distance = Float.MAX_VALUE;
                 int i = 0;
                 while (i < 3) {
                     int index = event.findPointerIndex(mPointerIds[i]);
@@ -92,11 +100,11 @@ public class SwipeToScreenshotListener implements PointerEventListener {
                         changeThreeGestureState(THREE_GESTURE_STATE_DETECTED_FALSE);
                         return;
                     } else {
-                        distance += event.getY(index) - mInitMotionY[i];
+                        distance = Math.min(distance, event.getY(index) - mInitMotionY[i]);
                         i++;
                     }
                 }
-                if (distance >= ((float) mThreeGestureThreshold)) {
+                if (distance >= mThreshold) {
                     changeThreeGestureState(THREE_GESTURE_STATE_DETECTED_TRUE);
                     mCallbacks.onSwipeThreeFinger();
                 }
@@ -104,11 +112,22 @@ public class SwipeToScreenshotListener implements PointerEventListener {
         }
     }
 
+    private boolean isForegroundGame() {
+        final var tasks = mContext.getSystemService(ActivityTaskManager.class).getTasks(1);
+        if (tasks.isEmpty() || tasks.get(0).topActivityInfo == null) return false;
+        final ApplicationInfo app = tasks.get(0).topActivityInfo.applicationInfo;
+        return app != null && (app.category == ApplicationInfo.CATEGORY_GAME
+                || (app.flags & ApplicationInfo.FLAG_IS_GAME) != 0
+                // Some releases do not declare the game category.
+                || "com.sega.pjsekai".equals(app.packageName)
+                || "com.sega.ColorfulStage.en".equals(app.packageName));
+    }
+
     private void changeThreeGestureState(int state) {
         if (mThreeGestureState != state){
             mThreeGestureState = state;
-            boolean shouldEnable = mThreeGestureState == THREE_GESTURE_STATE_DETECTED_TRUE ||
-                mThreeGestureState == THREE_GESTURE_STATE_DETECTING;
+            // Candidate gestures must not cancel app touches as soon as finger #3 lands.
+            boolean shouldEnable = mThreeGestureState == THREE_GESTURE_STATE_DETECTED_TRUE;
             try {
                 ActivityManager.getService().setSwipeToScreenshotGestureActive(shouldEnable);
             } catch (RemoteException e) {
@@ -124,9 +143,9 @@ public class SwipeToScreenshotListener implements PointerEventListener {
         int height = mDisplayMetrics.heightPixels;
         int width = mDisplayMetrics.widthPixels;
         float minX = Float.MAX_VALUE;
-        float maxX = Float.MIN_VALUE;
+        float maxX = -Float.MAX_VALUE;
         float minY = Float.MAX_VALUE;
-        float maxY = Float.MIN_VALUE;
+        float maxY = -Float.MAX_VALUE;
         for (int i = 0; i < event.getPointerCount(); i++) {
             float x = event.getX(i);
             float y = event.getY(i);
