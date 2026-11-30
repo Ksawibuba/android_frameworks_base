@@ -5947,6 +5947,9 @@ class DesktopTasksController(
                 "handleIncompatibleTaskLaunch forcing task to fullscreen and staying in desktop",
             )
         }
+        if (!isTransparentTask) {
+            showDesktopUnsupportedToastIfNeeded(task)
+        }
         val wct = WindowContainerTransaction()
         val forceExitDesktop =
             if (Flags.transparentFullscreenLaunchExitDesktopBugfix()) {
@@ -5966,6 +5969,28 @@ class DesktopTasksController(
             addMoveToFullscreenChanges(wct = wct, taskInfo = task, exitAction = exitAction)
         runOnTransitStart?.invoke(transition)
         return wct
+    }
+
+    /**
+     * Apps listed in config_desktopExemptPackages are known not to work in desktop windowing
+     * (e.g. a ported OEM camera). Tell the user why the app left the desktop.
+     */
+    private fun showDesktopUnsupportedToastIfNeeded(task: RunningTaskInfo) {
+        val packageName = task.baseActivity?.packageName ?: return
+        if (!desktopModeCompatPolicy.isPackageExemptViaConfig(packageName)) return
+        val label =
+            try {
+                val pm = context.packageManager
+                pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+            } catch (e: Exception) {
+                packageName
+            }
+        Toast.makeText(
+                context,
+                context.getString(R.string.desktop_mode_app_unsupported_toast, label),
+                Toast.LENGTH_LONG,
+            )
+            .show()
     }
 
     /**

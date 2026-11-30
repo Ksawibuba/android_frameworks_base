@@ -450,6 +450,14 @@ public class NotificationShadeWindowViewController implements Dumpable {
 
                 mFalsingCollector.onTouchEvent(ev);
                 mQQSGestureHandler.onTouchEvent(ev);
+                // Large screens: place the one-handed PIN/pattern bouncer on the side the
+                // user touched the lockscreen. The legacy hook in NotificationPanelViewController
+                // no longer sees these touches, which left the keypad stuck on the left.
+                if (isDown && mStatusBarStateController.getState() == KEYGUARD
+                        && !mStatusBarStateController.isDozing()
+                        && !mPrimaryBouncerInteractor.isBouncerShowing()) {
+                    mPrimaryBouncerInteractor.setKeyguardPosition(ev.getX());
+                }
                 // Pass touch events to the pulsing gesture listener only if it's dozing,
                 // otherwise lockscreen DT2S and AOD DT2W will conflict.
                 if (!SceneContainerFlag.isEnabled() && mStatusBarStateController.isDozing()) {

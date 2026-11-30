@@ -325,6 +325,8 @@
     <string name="close_text">Close</string>
     <!-- Accessibility text for the handle menu close menu button [CHAR LIMIT=NONE] -->
     <string name="collapse_menu_text">Close Menu</string>
+    <!-- Toast shown when an app that does not work in desktop windowing is forced to full screen. [CHAR LIMIT=NONE] -->
+    <string name="desktop_mode_app_unsupported_toast"><xliff:g id="app_name" example="Camera">%1$s</xliff:g> doesn\'t work in desktop mode, opened in full screen</string>
     <!-- Accessibility text for the App Header's App Chip [CHAR LIMIT=NONE] -->
     <string name="desktop_mode_header_chip_text"><xliff:g id="app_name" example="Chrome">%1$s</xliff:g> (Desktop windowing)</string>
     <!-- Layout menu maximize button string. -->

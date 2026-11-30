@@ -239,7 +239,8 @@ public class DesktopModeCompatPolicy {
         return Objects.equals(packageName, mSystemUiPackage);
     }
 
-    private boolean isPackageExemptViaConfig(@NonNull String packageName) {
+    /** Returns true if the package is listed in config_desktopExemptPackages. */
+    public boolean isPackageExemptViaConfig(@NonNull String packageName) {
         return mConfigExemptPackages.contains(packageName);
     }
 
